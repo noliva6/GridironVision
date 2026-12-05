@@ -1,0 +1,5 @@
+Experiment,Strategy,Best epoch,Validation accuracy,Validation macro F1,Gain over baseline (macro F1)
+classifier_only_20261201_035506_197143,Classifier only (frozen backbone),5,0.2685,0.1954,0.0
+classifier_only_continue_20261201_164751_298141,Classifier only (frozen backbone),10,0.2583,0.221,0.0256
+classifier_only_continue_20261202_185221_055342,Classifier only (frozen backbone),10,0.2583,0.221,0.0256
+partial_finetune_20261202_184840_228398,Partial fine-tuning (final stage + classifier),3,0.2661,0.2481,0.0527

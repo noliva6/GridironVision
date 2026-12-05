@@ -1,0 +1,7 @@
+Comparison,Estimate,95% interval or note,p-value
+Selected model macro F1 (95% bootstrap CI),0.2303,"[0.2095, 0.2511]",
+Selected model accuracy (95% bootstrap CI),0.2521,"[0.2303, 0.2733]",
+Accuracy above random guessing (1/6),0.2521,,2.08e-16
+Accuracy above always predicting GO,0.2521,majority accuracy 0.2803,0.992
+"Macro F1 difference, selected minus earlier classifier-only",-0.0074,"[-0.0330, 0.0185]",
+"McNemar test, selected vs earlier (167 vs 198 images won)",,,0.116

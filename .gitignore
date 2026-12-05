@@ -1,0 +1,19 @@
+#credentials and local configuration
+.env
+.env.*
+*.key
+secrets*
+#raw and prepared data and model weights
+nfl-big-data-bowl-2021/
+gridironvision_dataset/
+splits/
+checkpoints/
+*.pth
+*.pt
+*.safetensors
+*.zip
+#local tooling
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store

@@ -1,0 +1,11 @@
+torch>=2.2
+torchvision>=0.17
+transformers>=4.40
+gradio>=6.0
+google-genai>=1.0
+pillow
+numpy
+pandas
+matplotlib
+scikit-learn
+scipy
