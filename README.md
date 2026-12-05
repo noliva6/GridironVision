@@ -6,6 +6,17 @@ GridironVision predicts six NFL receiving-route classes from a normalized 224 ×
 
 [Open the project notebook in Google Colab](https://colab.research.google.com/github/noliva6/GridironVision/blob/main/CapstoneProject_Nathan_Oliva.ipynb)
 
+## Start here
+
+- [Notebook source](CapstoneProject_Nathan_Oliva.ipynb) — complete numbered implementation (Sections 1–11).
+- [Project navigation and run guide](docs/PROJECT_GUIDE.md) — which sections to run, where to find the evidence, and how to launch the interface.
+- [Standalone UI](app.py) — the same four-tab Gradio experience and automatic Gemini facts.
+- [Dependencies](requirements.txt) — Python packages required by the application.
+- [Result tables and figures](assets/) — permitted aggregate evaluation and football analytics.
+
+**To demonstrate a saved project:** restore the prepared data and selected weights in Colab, then run Section 10 only. Use Section 10.3.2 to open the GridironVision browser tab. Do not run the training cells or repeat the final held-out inference just to launch the application.
+
+
 ## Verified recorded results
 
 | Experiment | Best epoch | Validation accuracy | Validation macro F1 |
@@ -49,7 +60,7 @@ See [aggregate result tables](assets/final_summary.csv), [experiment comparison]
 3. For a fresh reproduction, use a new project directory (set the environment variable `GRIDIRONVISION_PROJECT_ROOT` before running; optional `GRIDIRONVISION_RAW_DATA` overrides the raw-data location). Run Sections 1–8, then 9.3–9.6, 10, and 11. Skip Section 9.2: it is an archival record, not another test run. Results can differ across software/hardware.
 4. For a prepared project folder with the original saved dataset archive, split manifests, checkpoints and evaluation figures, run Section 1.1, Sections 6.1–6.5, then Section 10 only. The demo restores the selected checkpoint strictly and does **not** retrain or repeat the full test evaluation.
 5. Set `GEMINI_API_KEY` in Colab Secrets with notebook access if desired. The app works without the key, with a clearly labeled built-in facts panel.
-6. Click the private **Launch GridironVision** link after Section 10.3; the embedded interface is the fallback. The session must remain connected.
+6. Click the private **Launch GridironVision** link in Section 10.3.2; the embedded interface is the fallback. The session must remain connected.
 
 ### Standalone Gradio app
 

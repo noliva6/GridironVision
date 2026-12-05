@@ -6,6 +6,7 @@ Usage:
     python app.py
     python app.py --selftest path/to/formation_image.png
 """
+#import model, interface, plotting and file configuration dependencies
 import json
 from pathlib import Path
 import pandas as pd
@@ -22,7 +23,9 @@ from PIL import Image
 from torchvision import transforms
 from transformers import ResNetForImageClassification
 
+#define the six output labels in the trained numerical order
 ROUTE_NAMES = ["GO", "HITCH", "CROSS", "OUT", "IN", "POST"]
+#describe each route in football terms
 ROUTE_GUIDE = {
     "GO": "The receiver runs vertically downfield.",
     "HITCH": "The receiver runs upfield, stops, and turns back toward the quarterback.",
@@ -31,7 +34,7 @@ ROUTE_GUIDE = {
     "IN": "The receiver breaks toward the middle of the field.",
     "POST": "The receiver breaks diagonally toward the goalposts.",
 }
-# illustrative route shapes (lateral yards, downfield yards), not tracked movement
+#illustrative route shapes (lateral yards, downfield yards), not tracked movement
 ROUTE_SHAPES = {
     "GO": [(0, 0), (0, 18)],
     "HITCH": [(0, 0), (0, 8), (-1, 6)],
@@ -40,14 +43,18 @@ ROUTE_SHAPES = {
     "IN": [(0, 0), (0, 9), (-9, 9)],
     "POST": [(0, 0), (0, 9), (6, 18)],
 }
+#list preferred text models without storing an api credential
 GEMINI_PREFERRED_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash"]
+#resolve the selected checkpoint and optional prepared-data folders
 CHECKPOINT = os.environ.get("GRIDIRONVISION_CHECKPOINT", "best_model.pth")
 results_dir = analytics_dir = Path(__file__).resolve().parent / "assets"
 route_names = ROUTE_NAMES
 image_dataset_path = Path(os.environ.get("GRIDIRONVISION_IMAGE_ROOT", "gridironvision_dataset"))
 splits_root = Path(os.environ.get("GRIDIRONVISION_SPLITS", "splits"))
+#initialize an optional held-out sample picker and training prevalence data
 sample_lookup = {}
 train_df = None
+#use the local training manifest when present; otherwise use aggregate training counts
 if (splits_root / "train_manifest.csv").is_file():
     train_df = pd.read_csv(splits_root / "train_manifest.csv")
     training_counts = train_df["route"].value_counts().to_dict()
@@ -56,6 +63,7 @@ else:
     counts = pd.read_csv(results_dir / "training_route_frequency.csv")
     training_counts = dict(zip(counts["route"], counts["count"]))
     training_total = int(counts["count"].sum())
+#enable labeled examples only when their local images and manifest are available
 if (splits_root / "test_manifest.csv").is_file() and image_dataset_path.is_dir():
     test_df = pd.read_csv(splits_root / "test_manifest.csv")
     sample_parts = [group.sample(min(8, len(group)), random_state=42) for _, group in test_df.groupby("route")]
@@ -66,13 +74,16 @@ if (splits_root / "test_manifest.csv").is_file() and image_dataset_path.is_dir()
     }
 NL = chr(10)
 
+#select gpu inference when available, otherwise use cpu
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+#reuse the same image normalization as the trained model
 transform = transforms.Compose([
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
 ])
 
 
+#strictly load the saved six-class model weights
 def load_model(path):
     """Build ResNet-18 with a six-class head and load the saved checkpoint strictly."""
     model = ResNetForImageClassification.from_pretrained(
@@ -86,6 +97,7 @@ def load_model(path):
 model = None
 
 
+#convert one image into six normalized model scores
 def predict_probabilities(image):
     tensor = transform(image.convert("RGB").resize((224, 224))).unsqueeze(0).to(device)
     with torch.no_grad():
@@ -94,6 +106,7 @@ def predict_probabilities(image):
     return {name: float(value) for name, value in zip(ROUTE_NAMES, probabilities)}
 
 
+#draw the two leading illustrative receiving-route templates
 def route_template_figure(probabilities):
     ranked = sorted(probabilities.items(), key=lambda item: item[1], reverse=True)
     fig, ax = plt.subplots(figsize=(4.2, 4.6))
@@ -177,9 +190,10 @@ def build_gemini_explainer():
         "Do not repeat the separate training-data statistic; the app displays it directly."
     )
 
-    #try each available model in order so one busy model does not break the demo
+    #use the first available gemini model and fall back locally if the request fails
     def explain(context):
         global gemini_status
+        #send only the relevant prediction fields and route definitions
         payload = {
             key: context[key] for key in ("predicted_route", "top_three", "all_probabilities",
                 "receiver_position", "offensive_formation", "actual_route", "training_reference")
@@ -236,6 +250,7 @@ def training_reference(context):
         count, total = int(training_counts.get(route, 0)), int(training_total)
     return {"route": route, "count": count, "total": total, "scope": scope}
 
+#format the verified training-set prevalence for the current route
 def training_fact(context):
     fact = context["training_reference"]
     if fact["total"] == 0:
@@ -246,6 +261,7 @@ def training_fact(context):
         + format(fact["count"] / fact["total"], ".1%") + "; " + fact["scope"] + ")."
     )
 
+#provide local route mechanics and prevalence when gemini is unavailable
 def fallback_summary(context):
     first, second = context["top_three"][:2]
     return (
@@ -258,6 +274,7 @@ def fallback_summary(context):
 
 #predict one sample or uploaded image and collect everything the interface shows
 def run_prediction(sample_label, uploaded_image):
+    #distinguish a user upload from a labeled held-out sample
     row = None
     if uploaded_image is not None:
         image = uploaded_image.convert("RGB")
@@ -268,8 +285,10 @@ def run_prediction(sample_label, uploaded_image):
         row = sample_lookup[sample_label]
         image = Image.open(image_dataset_path / row.imageFile).convert("RGB")
         source = "Held-out test sample " + str(row.sampleId)
+    #rank the six scores for the selected formation
     probabilities = predict_probabilities(image)
     ranked = sorted(probabilities.items(), key=lambda item: item[1], reverse=True)
+    #collect non-identifying prediction context for the facts panel
     context = {
         "predicted_route": ranked[0][0],
         "top_three": [{"route": name, "probability": round(value, 4)} for name, value in ranked[:3]],
@@ -277,6 +296,7 @@ def run_prediction(sample_label, uploaded_image):
         "image_source": source,
     }
     detail = ["**Source:** " + source]
+    #add position, formation and actual route only for a known sample
     if row is not None:
         context["receiver_position"] = str(row.position)
         context["offensive_formation"] = str(row.offenseFormation)
@@ -287,6 +307,7 @@ def run_prediction(sample_label, uploaded_image):
         detail.append("**Receiver position:** " + str(row.position) + " | **Formation:** " + str(row.offenseFormation))
         verdict = "correct" if str(row.route) == ranked[0][0] else "incorrect"
         detail.append("**Actual route:** " + str(row.route) + " (model top-1 is " + verdict + ")")
+    #attach the training-only prevalence and build the prediction display
     context["training_reference"] = training_reference(context)
     detail.append("**Predicted route:** " + ranked[0][0] + " - " + ROUTE_GUIDE[ranked[0][0]])
     table = [[rank + 1, name, format(value, ".1%")] for rank, (name, value) in enumerate(ranked)]
@@ -320,7 +341,9 @@ def predict_and_show_facts(sample_label, uploaded_image):
     except Exception:
         yield "", {}, [], None, "Choose a test sample or upload a valid formation image.", "No prediction available.", gr.update(interactive=True)
         return
+    #display current predictions and immediate built-in facts before the api response
     yield image, probabilities, table, figure, detail, "Generating new football facts with Gemini... " + NL + NL + fallback_summary(context), gr.update(interactive=False)
+    #replace only the facts panel with the matching response and enable the button
     yield gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), run_explanation(context), gr.update(interactive=True)
 
 #load the saved evaluation tables and figures for the other tabs
@@ -360,6 +383,7 @@ with gr.Blocks(title="GridironVision", analytics_enabled=False) as preview_demo:
                 label_view = gr.Label(num_top_classes=6, label="Route probabilities")
                 table_view = gr.Dataframe(headers=["Rank", "Route", "Probability"], interactive=False)
                 template_view = gr.Plot(label="Illustrative route templates")
+        #group the automatically refreshed facts panel below the model output
         with gr.Group():
             gr.Markdown("### Football Facts with Gemini")
             ai_box = gr.Markdown("Choose a sample or upload a formation, then select **Predict route**. Facts update automatically.", elem_id="football-facts")
@@ -368,20 +392,25 @@ with gr.Blocks(title="GridironVision", analytics_enabled=False) as preview_demo:
             [formation_view, label_view, table_view, template_view, detail_box, ai_box, predict_button],
             trigger_mode="once",
         )
+    #display the saved validation and test evidence
     with gr.Tab("Model performance"):
         gr.Markdown("Selected model results (validation was used for selection; the test set was used once for reporting).")
         gr.Dataframe(value=summary_table, interactive=False)
         gr.HTML(image_to_html(results_dir / "test_confusion_matrices.png"))
         gr.HTML(image_to_html(results_dir / "test_per_route_performance.png"))
         gr.HTML(image_to_html(results_dir / "test_confidence_histogram.png"))
+    #show the descriptive football analytics
     with gr.Tab("Route analytics"):
         gr.Dataframe(value=frequency_table, interactive=False)
         gr.HTML(image_to_html(analytics_dir / "route_analytics.png"))
         gr.HTML(image_to_html(analytics_dir / "route_templates.png"))
+    #explain the project limitations and ai disclosure
     with gr.Tab("About"):
         gr.Markdown(ABOUT_TEXT)
+#load the selected model and either run a self-test or open the private local app
 if __name__ == "__main__":
     model = load_model(CHECKPOINT)
+    #check one image and the training-fact output without opening the interface
     if "--selftest" in sys.argv:
         sample = Image.open(sys.argv[sys.argv.index("--selftest") + 1])
         result = run_prediction(None, sample)
